@@ -1,0 +1,76 @@
+name: Build Android APK (TPMS)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["ci/android-tpms"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+
+      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+
+      - name: Restore signing keystore from secrets
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path android/standard/keystore | Out-Null
+          [IO.File]::WriteAllBytes("android/standard/keystore/personal.jks", [Convert]::FromBase64String($env:KS_B64))
+          @"
+          storeFile=personal.jks
+          storePassword=$env:KS_PASS
+          keyAlias=$env:KS_ALIAS
+          keyPassword=$env:KEY_PASS
+          "@ | Set-Content -Encoding utf8 android/standard/keystore/keystore.properties
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+
+      - name: Build signed release APK
+        working-directory: android/standard
+        shell: pwsh
+        run: |
+          gradle --no-daemon assembleRelease "-PpersonalApplicationId=$env:APP_ID"
+        env:
+          APP_ID: ${{ secrets.ANDROID_APP_ID }}
+
+      - name: Verify and stage APK
+        shell: pwsh
+        run: |
+          $apk = Get-ChildItem -Recurse -Filter "*release.apk" android/standard/app/build/outputs | Select-Object -First 1
+          if (-not $apk) { throw "release APK not found" }
+          New-Item -ItemType Directory -Force -Path stage | Out-Null
+          Copy-Item $apk.FullName stage/MotoNav-tpms-signed.apk
+          $hash = (Get-FileHash stage/MotoNav-tpms-signed.apk -Algorithm SHA256).Hash
+          "APK: $($apk.FullName)" | Tee-Object stage/info.txt
+          "SHA256: $hash" | Tee-Object -Append stage/info.txt
+          "Package: $env:APP_ID" | Tee-Object -Append stage/info.txt
+        env:
+          APP_ID: ${{ secrets.ANDROID_APP_ID }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MotoNav-tpms-apk
+          path: stage/
