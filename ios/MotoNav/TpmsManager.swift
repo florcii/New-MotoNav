@@ -115,7 +115,7 @@ final class TpmsManager: NSObject, ObservableObject {
         // 协议里压力原始值 /10 = Bar，所以 22~23 对应 2.2~2.3 Bar
         let frontP = UInt8(22 + (simTick % 2))    // 2.2 / 2.3 Bar
         let rearP  = UInt8(23 + (simTick % 2))    // 2.3 / 2.4 Bar
-        let temp = 18 + (simTick % 6)
+        let temp = UInt8(18 + (simTick % 6))
         forward(wheel: 1, pressureRaw: frontP, tempRaw: temp, batteryRaw: 220)
         forward(wheel: 2, pressureRaw: rearP,  tempRaw: temp + 1, batteryRaw: 195)
     }
