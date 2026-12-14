@@ -145,8 +145,9 @@ import androidx.appcompat.app.AppCompatActivity
  *   v8.2  界面整理：首页顶部一张状态卡（圆屏名字、电量、配对提示，导航 / 巡航中多一行）；巡航改成一行；
  *         设置分成「圆屏显示 / 导航语音 / 圆屏设置 / 地图 Key」四组，可折叠，收起时显示一行当前设置；
  *         调试信息、测试按钮、屏幕速度、地图来源、帧率等挪进「开发者选项」，默认隐藏（连点 5 下版本号打开）
+ *   v8.3.27 红绿灯读秒：监听高德标准广播 KEY_TYPE=60073，翻译成固件原生 #TL/#TLS 指令在圆屏表盘页显示
  */
-const val APP_VERSION = "v8.3.26"
+const val APP_VERSION = "v8.3.27"
 
 class MainActivity : AppCompatActivity() {
     // ---------------- 配色（罪恶都市夜景：深紫黑底、霓虹粉、青色） ----------------

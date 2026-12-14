@@ -20,5 +20,7 @@ class MotoNavApp : Application() {
         AmapCaptureHost.install(this)
         // 胎压接收与转发：尽早创建单例，BLE 权限由用户在“圆屏显示”页开启时申请
         TpmsManager.init(this)
+        // 红绿灯读秒转发：监听高德标准广播 KEY_TYPE=60073，翻译成 #TL/#TLS 发给圆屏
+        TrafficLightForwarder.init(this)
     }
 }
