@@ -35,3 +35,18 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.constraintlayout:constraintlayout:2.2.0")
 }
+
+// 统一 kotlin-stdlib，避免腾讯 SDK 的旧 jdk7/jdk8 子包与新版重复类
+configurations.all {
+    resolutionStrategy {
+        force("org.jetbrains.kotlin:kotlin-stdlib:1.8.22")
+        force("org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.22")
+        force("org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.22")
+        eachDependency {
+            if (requested.group == "org.jetbrains.kotlin" &&
+                requested.name in setOf("kotlin-stdlib-jdk7", "kotlin-stdlib-jdk8")) {
+                useVersion("1.8.22")
+            }
+        }
+    }
+}
