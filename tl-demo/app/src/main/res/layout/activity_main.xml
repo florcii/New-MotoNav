@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:orientation="vertical"
+    android:padding="20dp"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="腾讯导航 SDK 7.11.0 红绿灯读秒验证"
+        android:textSize="18sp"
+        android:textStyle="bold"
+        android:paddingBottom="8dp" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="1. 填入腾讯地图 Key（ lbs.qq.com 申请，需勾选导航 SDK 权限）\n2. 保存后重启 App\n3. 点“开始骑行模拟导航”，观察下方日志是否出现 TL 读秒"
+        android:textSize="13sp"
+        android:lineSpacingExtra="4dp"
+        android:paddingBottom="16dp" />
+
+    <EditText
+        android:id="@+id/key_edit"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="腾讯地图 Key（XXXXX-XXXXX-...）"
+        android:inputType="text"
+        android:singleLine="true" />
+
+    <TextView
+        android:id="@+id/cur_key"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="12sp"
+        android:paddingTop="6dp"
+        android:textColor="#666666" />
+
+    <Button
+        android:id="@+id/save_btn"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="保存 Key" />
+
+    <Button
+        android:id="@+id/start_btn"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="开始骑行模拟导航 → 看读秒"
+        android:layout_marginTop="12dp" />
+</LinearLayout>
