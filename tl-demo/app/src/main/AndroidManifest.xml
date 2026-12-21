@@ -19,7 +19,7 @@
 
         <meta-data
             android:name="TencentMapSDK"
-            android:value="PLACEHOLDER_KEY" />
+            android:value="K6GBZ-REALZ-VEVX2-7ZWGH-LXZME-3NFPG" />
 
         <activity
             android:name=".MainActivity"
