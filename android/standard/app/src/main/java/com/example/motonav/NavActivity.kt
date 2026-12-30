@@ -42,7 +42,7 @@ import java.util.Calendar
  *   左侧车速和测速牌，底部剩余里程/时间/到达时间 + 全览、静音、退出
  * - 按 1080×1200 这种接近正方形的屏幕排版：隐藏状态栏，卡片都尽量扁，中间留给地图
  * - 退出要长按（防误触）；按返回键要连按两次
- * - v3.2 模拟导航时底栏多出“暂停/继续”和“模拟车速”（40/60/100/150 循环）两个按钮
+ * - v3.2 模拟导航时底栏多出“暂停/继续”和“模拟车速”（60/100/120 循环）两个按钮
  * 导航数据全部来自 NaviBridge（同一份数据也在发给圆屏）。
  */
 class NavActivity : AppCompatActivity() {
@@ -82,8 +82,11 @@ class NavActivity : AppCompatActivity() {
     private var muted = false
     // v3.2 模拟导航：暂停 / 继续，车速可调
     private var paused = false
-    private val emuSpeeds = intArrayOf(40, 60, 100, 150)
-    private var emuIdx = 1
+    // ui23: 高德驾车模拟导航 setEmulatorNaviSpeed 有效上限为 120 km/h。
+    // 旧档位里的 150 会被 SDK 内部钳到 120，导致按钮显示 150 而圆屏 #v 显示 120。
+    // 与 iOS NavigationSpeed.motorValues 对齐：60 / 100 / 120，默认 60。
+    private val emuSpeeds = intArrayOf(60, 100, 120)
+    private var emuIdx = 0
     private var pauseBtn: TextView? = null
     private var emuSpeedBtn: TextView? = null
     private var exited = false
@@ -460,7 +463,7 @@ class NavActivity : AppCompatActivity() {
         pauseBtn?.setTextColor(if (paused) S.GREEN else S.AMBER)
     }
 
-    /** 模拟车速：40 → 60 → 100 → 150 km/h 循环 */
+    /** 模拟车速：60 → 100 → 120 km/h 循环（都在高德 SDK 驾车模拟速度范围内） */
     private fun cycleEmuSpeed() {
         emuIdx = (emuIdx + 1) % emuSpeeds.size
         try { navi?.setEmulatorNaviSpeed(emuSpeeds[emuIdx]) } catch (_: Exception) {}

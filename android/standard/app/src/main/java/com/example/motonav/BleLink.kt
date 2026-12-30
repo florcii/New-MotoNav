@@ -152,7 +152,7 @@ object BleLink {
     private val lastState = LinkedHashMap<String, String>()
     private class Img(val w: Int, val h: Int, val data: ByteArray)
     private val lastImg = HashMap<Int, Img?>()
-    private val imgId = IntArray(12)               // v5.5 4 → 8：天气用到了图片栏 4，原来只有 0~3 会闪退
+    private val imgId = IntArray(14)               // ui23: 12 → 14，新增 slot 13（路名标签位图）；v5.5 4 → 8：天气用到了图片栏 4
 
     // ---- 给界面看的统计 ----
     @Volatile var sentCount = 0

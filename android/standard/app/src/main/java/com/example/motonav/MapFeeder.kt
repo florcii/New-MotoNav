@@ -56,7 +56,7 @@ object MapFeeder {
     const val THEME_SAT = 10
     const val THEME_DRAGON = MapStylePolicy.DRAGON_RADAR
     fun routeOnly() = !MapStylePolicy.usesBasemap(theme)
-    val THEME_ORDER = listOf(1, 0, 5, THEME_DRAGON)   // 列表里的顺序
+    val THEME_ORDER = MapStylePolicy.THEME_ORDER.toList()   // ui23: 与 iOS 一致，12 种风格
     @Volatile var curve = false                                  // v5.9 弯道急缓上色
         private set
     private const val SAT_HALF = 700.0                           // v5.9 卫星图地图块半边长（米）
@@ -122,7 +122,7 @@ object MapFeeder {
     private var preparedRouteCoords: List<DoubleArray> = emptyList()
     @Volatile var buildingEnabled=true
         private set
-    fun buildingMode()=theme==MapStylePolicy.VICE_CITY && source==SRC_AMAP && buildingEnabled && BleLink.buildingsSupported
+    fun buildingMode()=MapStylePolicy.supportsBuildings(theme) && source==SRC_AMAP && buildingEnabled && BleLink.buildingsSupported
     fun setBuildingEnabled(value: Boolean) {
         buildingEnabled=value
         ctx?.getSharedPreferences(PREFS,Context.MODE_PRIVATE)?.edit()?.putBoolean("map_buildings",value)?.apply()
@@ -363,16 +363,10 @@ object MapFeeder {
         }
     }
 
-    fun themeName(t: Int = theme) = when (t) {
-        0 -> "原版"; 5 -> "极简黑白"; THEME_DRAGON -> "龙珠雷达"; else -> "罪恶都市"
-    }
+    // ui23: 12 种风格的名称/说明与 iOS Settings.swift 完全一致
+    fun themeName(t: Int = theme) = MapStylePolicy.themeName(t)
 
-    fun themeDesc(t: Int = theme) = when (t) {
-        0 -> "高德默认底图，保留原有颜色与地图标注"
-        5 -> "独立黑白道路网；无建筑、绿地、水面和地图文字"
-        THEME_DRAGON -> "绿色十字网格，无底图，仅导航路线；四星球标记终点"
-        else -> "暖沙色街区、青绿水面、粉紫路线，保持原有效果"
-    }
+    fun themeDesc(t: Int = theme) = MapStylePolicy.themeDesc(t)
 
     fun setSource(src: Int) {
         clearOfflineRoute()

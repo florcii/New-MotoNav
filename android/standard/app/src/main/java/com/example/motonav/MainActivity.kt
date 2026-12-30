@@ -976,7 +976,7 @@ class MainActivity : AppCompatActivity() {
         }
         // 标题
         root.addView(label("小地图风格", 22f, TEXT, bold = true))
-        root.addView(label("四种独立风格。下图为示意，原版保留高德默认颜色和标注；圆屏需更新配套固件。", 12f, SUB).apply {
+        root.addView(label("12 种独立风格，与 iOS 端一致。下图为示意；圆屏需配套 ui21 及以上固件。", 12f, SUB).apply {
             setPadding(0, dp(4), 0, dp(12))
         })
         // 卡片网格（两列）

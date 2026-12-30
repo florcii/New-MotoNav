@@ -128,6 +128,7 @@ object NaviBridge {
     private var lastLaneMsg = ""
     private var lastRoadText = ""
     private var lastBottomText = ""
+    private var lastRoadMode = -1                 // ui23: 0=当前路段，1=即将进入新路线（-1 强制首次下发）
     // v3.1 行程信息、前方红绿灯
     private var lastTripMsg = ""
     private var lastLightMsg = ""
@@ -307,7 +308,7 @@ object NaviBridge {
         lastSent = ""
         lastSpeedMsg = ""; lastCamMsg = ""; lastCamAt = 0L; lastLaneMsg = ""
         camLimit = 0; camMinDist = Int.MAX_VALUE
-        lastRoadText = ""; lastBottomText = ""
+        lastRoadText = ""; lastBottomText = ""; lastRoadMode = -1
         extraInfo = ""
         uiDir = ""; uiAngle = null; uiDist = -1; uiNextRoad = ""; uiCurRoad = ""
         uiRemainM = 0; uiRemainS = 0; uiLights = 0; uiCamLimit = 0; uiCamDist = 0
@@ -370,7 +371,7 @@ object NaviBridge {
             lastInfo = "图标 $icon → $curDir（角度 ${curAngle ?: "无"}），还有 $raw 米，下一条路：$nextRoad\n" +
                 "高德数据间隔：${"%.1f".format(lastGap)} 秒"
             pushNav(curDir, max(0, (raw - speed * leadS()).roundToInt()), fromRealData = true)   // v7.2 真实数据也加提前量
-            updateTexts(curDir, curRoad, nextRoad, remainM, remainS, lights)
+            updateTexts(curDir, curRoad, nextRoad, remainM, remainS, lights, raw)
             uiAngle = curAngle; uiNextRoad = nextRoad; uiCurRoad = curRoad          // v3.0
             lightBase = nextLightDist(step, Refl.int(info, "getCurLink"), raw) ?: -1  // v3.1
             lightAt = t
@@ -459,16 +460,25 @@ object NaviBridge {
     // ================= v1.7：路名和底部信息（文字图片） =================
 
     private fun updateTexts(dir: String, curRoad: String, nextRoad: String,
-                            remainM: Int, remainS: Int, lights: Int) {
+                            remainM: Int, remainS: Int, lights: Int, stepDist: Int) {
+        // ui23：圆屏地图页「路段名提示卡」（C 标签样式 + B 合并卡）
+        //   正常行驶           → 标签「当前路段」+ 当前路段名
+        //   快进入新路线(<=300m)→ 标签「即将进入」+ 新路段名
+        //   slot 0 = 纯路名文字位图，slot 13 = 标签文字位图；#RN,mode 仅供固件诊断/重画。
+        val near = dir != "S" && dir != "A" && nextRoad.isNotBlank() && stepDist in 0..RN_NEAR_M
+        val mode = if (near) 1 else 0
         val road = when {
-            dir == "A" -> "前方为目的地"
-            dir == "S" && curRoad.isNotBlank() -> "沿 $curRoad 直行"
-            nextRoad.isNotBlank() -> "进入 $nextRoad"
+            near -> nextRoad
+            curRoad.isNotBlank() -> curRoad
+            nextRoad.isNotBlank() -> nextRoad
             else -> ""
         }
-        if (road != lastRoadText) {
-            lastRoadText = road
-            sendText(0, road, ROAD_MAX_W, 26f, 18f)
+        val label = if (mode == 1) "即将进入" else "当前路段"
+        if (road != lastRoadText || mode != lastRoadMode) {
+            lastRoadText = road; lastRoadMode = mode
+            sendText(0, road, RN_NAME_MAX_W, 24f, 17f)
+            sendText(13, label, RN_LABEL_MAX_W, 13f, 11f)
+            BleLink.send("#RN,$mode")
         }
 
         val km = if (remainM >= 1000) "%.1fkm".format(remainM / 1000.0) else "${remainM}m"
@@ -489,7 +499,7 @@ object NaviBridge {
             lastTripMsg = trip
             BleLink.send(trip)
         }
-        extraInfo = "路名：$road\n底部：$bottom"
+        extraInfo = "路名：$label $road\n底部：$bottom"
     }
 
     // ================= v3.1：前方红绿灯 =================
@@ -563,8 +573,11 @@ object NaviBridge {
     }
 
     // 文字图片最大宽度（像素）：配合圆屏固件 v1.7.1 的排版，保证不碰到外圈
-    private const val ROAD_MAX_W = 290
     private const val BOTTOM_MAX_W = 240
+    // ui23 路段名提示卡：路名位图限制在卡片右半区，标签位图限制在主题色标签底内
+    private const val RN_NAME_MAX_W = 140
+    private const val RN_LABEL_MAX_W = 62
+    private const val RN_NEAR_M = 300          // 距转向点 <=300m 视为「快进入新路线」
 
     private fun sendText(slot: Int, text: String, maxW: Int, size: Float, minSize: Float) {
         val img = TextImage.render(text, maxW, size, minSize)
