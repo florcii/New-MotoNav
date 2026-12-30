@@ -540,10 +540,13 @@ final class RideBridge: NSObject, ObservableObject {
     }
 
     /// 道路文字、底部“剩余里程 · 到达时间”和 #e（剩余里程/ETA）：与驾车 updateTexts 同格式
-    private func pushTexts(road: String, remainM: Int, remainS: Int) {
-        if road != screen.lastRoad {
-            screen.lastRoad = road
-            TextImage.send(slot: 0, road, maxW: 290, size: 26, minSize: 18)
+    private func pushTexts(road: String, name: String, mode: Int, remainM: Int, remainS: Int) {
+        // ui23：圆屏路段名提示卡，slot 0 = 纯路名、slot 13 = 标签位图
+        if road != screen.lastRoad || mode != screen.lastRoadMode {
+            screen.lastRoad = road; screen.lastRoadMode = mode
+            TextImage.send(slot: 0, name, maxW: 140, size: 24, minSize: 17)
+            TextImage.send(slot: 13, mode == 1 ? "即将进入" : "当前路段", maxW: 62, size: 13, minSize: 11)
+            BleLink.shared.send("#RN,\(mode)")
         }
         let km = remainM >= 1000 ? String(format: "%.1fkm", Double(remainM) / 1000) : "\(remainM)m"
         let eta = Calendar.current.date(byAdding: .second, value: remainS, to: Date()) ?? Date()
@@ -582,7 +585,17 @@ final class RideBridge: NSObject, ObservableObject {
         else { uiRoad = "" }
         pushRouteMap()
         pushTurn(dir, n.segmentRemainDistance)
-        pushTexts(road: uiRoad, remainM: n.routeRemainDistance, remainS: n.routeRemainTime)
+        // ui23：正常行驶发当前路段名，距转向点 <=300m 且有下一路名时切「即将进入」
+        let nx = n.nextRoadName ?? ""
+        let near = dir != "S" && dir != "A" && !nx.isEmpty
+                   && n.segmentRemainDistance >= 0 && n.segmentRemainDistance <= 300
+        let rnMode = near ? 1 : 0
+        let rnName: String
+        if near { rnName = nx }
+        else if let cur = n.currentRoadName, !cur.isEmpty { rnName = cur }
+        else { rnName = nx }
+        pushTexts(road: uiRoad, name: rnName, mode: rnMode,
+                  remainM: n.routeRemainDistance, remainS: n.routeRemainTime)
         setRerouting(false)                                // 有新的导航信息 = 重新规划好了
         if rerouteFailed { rerouteFailed = false; info = emulating ? "模拟骑行导航中" : "骑行导航中" }
     }
@@ -606,8 +619,8 @@ final class RideBridge: NSObject, ObservableObject {
 
 /// 圆屏消息的去重状态（消息格式见 RideBridge；这里只记录上一次发送的内容）
 private final class RideScreenFeed {
-    var lastTurn = "", lastRoad = "", lastBottom = "", lastTrip = "", lastSpeed = ""
-    func reset() { lastTurn = ""; lastRoad = ""; lastBottom = ""; lastTrip = ""; lastSpeed = "" }
+    var lastTurn = "", lastRoad = "", lastRoadMode = -1, lastBottom = "", lastTrip = "", lastSpeed = ""
+    func reset() { lastTurn = ""; lastRoad = ""; lastRoadMode = -1; lastBottom = ""; lastTrip = ""; lastSpeed = "" }
 }
 
 // MARK: - 失败分类

@@ -124,6 +124,7 @@ final class NaviBridge: NSObject, ObservableObject {
     private var lastSent = ""
     private var tick: Timer?
     private var lastRoadText = ""
+    private var lastRoadMode = -1                 // ui23: 0=当前路段，1=即将进入新路线（-1 强制首次下发）
     private var lastBottomText = ""
     private var tripMeters = 0.0, tripMaxKmh = 0, tripStarted = Date()
     private var tripPosition: (lat: Double,lng: Double)?
@@ -534,7 +535,7 @@ final class NaviBridge: NSObject, ObservableObject {
         curDir = ""; curAngle = nil; angleKey = ""; lastRouteKey = ""
         baseDist = 0; speedMps = 0
         shownDir = ""; shownDist = -1; lastSent = ""
-        lastRoadText = ""; lastBottomText = ""; lastTrip = ""; lastSpeedMsg = ""; rerouting = false
+        lastRoadText = ""; lastRoadMode = -1; lastBottomText = ""; lastTrip = ""; lastSpeedMsg = ""; rerouting = false
         lightBase = -1; lastLightMsg = ""
         lastCamMsg = ""; lastCamAt = .distantPast; camLimit = 0; camMinDist = Int.max; lastCamMapMsg = ""
         camPts = []; cruiseCamPts = []; facPts = [:]; navFacPts = []; routeFacKey = ""; uiRemainM = 0; uiRemainS = 0
@@ -646,16 +647,30 @@ final class NaviBridge: NSObject, ObservableObject {
 
     // MARK: - 路名、底部信息、行程
 
-    private func updateTexts(dir: String, curRoad: String, nextRoad: String, remainM: Int, remainS: Int, lights: Int) {
-        let road: String
-        if dir == "A" { road = "前方为目的地" }
-        else if dir == "S" && !curRoad.isEmpty { road = "沿 \(curRoad) 直行" }
-        else if !nextRoad.isEmpty { road = "进入 \(nextRoad)" }
-        else { road = "" }
-        uiRoad = road
-        if road != lastRoadText {
-            lastRoadText = road
-            TextImage.send(slot: 0, road, maxW: 290, size: 26, minSize: 18)
+    private func updateTexts(dir: String, curRoad: String, nextRoad: String, remainM: Int, remainS: Int, lights: Int, stepDist: Int) {
+        // ui23：圆屏地图页「路段名提示卡」（C 标签样式 + B 合并卡）
+        //   正常行驶            → 标签「当前路段」+ 当前路段名
+        //   快进入新路线(<=300m) → 标签「即将进入」+ 新路段名
+        //   slot 0 = 纯路名位图，slot 13 = 标签位图；#RN,mode 仅供固件诊断/重画。
+        let near = dir != "S" && dir != "A" && !nextRoad.isEmpty && stepDist >= 0 && stepDist <= 300
+        let mode = near ? 1 : 0
+        let name: String
+        if near { name = nextRoad }
+        else if !curRoad.isEmpty { name = curRoad }
+        else { name = nextRoad }
+        let label = mode == 1 ? "即将进入" : "当前路段"
+        // 手机界面仍显示完整引导句
+        let display: String
+        if dir == "A" { display = "前方为目的地" }
+        else if dir == "S" && !curRoad.isEmpty { display = "沿 \(curRoad) 直行" }
+        else if !nextRoad.isEmpty { display = "进入 \(nextRoad)" }
+        else { display = "" }
+        uiRoad = display
+        if name != lastRoadText || mode != lastRoadMode {
+            lastRoadText = name; lastRoadMode = mode
+            TextImage.send(slot: 0, name, maxW: 140, size: 24, minSize: 17)
+            TextImage.send(slot: 13, label, maxW: 62, size: 13, minSize: 11)
+            BleLink.shared.send("#RN,\(mode)")
         }
         let km = remainM >= 1000 ? String(format: "%.1fkm", Double(remainM) / 1000) : "\(remainM)m"
         let eta = Calendar.current.date(byAdding: .second, value: remainS, to: Date()) ?? Date()
@@ -1181,7 +1196,8 @@ extension NaviBridge {
         baseAt = Date()
         pushNav(dir, n.segmentRemainDistance, real: true)
         updateTexts(dir: dir, curRoad: n.currentRoadName ?? "", nextRoad: n.nextRoadName ?? "",
-                    remainM: n.routeRemainDistance, remainS: n.routeRemainTime, lights: n.routeRemainTrafficLightCount)
+                    remainM: n.routeRemainDistance, remainS: n.routeRemainTime,
+                    lights: n.routeRemainTrafficLightCount, stepDist: n.segmentRemainDistance)
         lightBase = nextLightDist(step: step, curLink: n.currentLinkIndex, stepRemain: n.segmentRemainDistance) ?? -1
         lightAt = Date()
         pushLight(lightBase)

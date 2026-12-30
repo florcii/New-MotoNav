@@ -79,7 +79,7 @@ final class BleLink: NSObject, ObservableObject {
     private var lastState: [String: String] = [:]          // 文字状态（重连后补发）
     private var stateOrder: [String] = []
     private var lastImg: [Int: (w: Int, h: Int, data: Data)] = [:]
-    private var imgId = [Int](repeating: 0, count: 13)
+    private var imgId = [Int](repeating: 0, count: 14)   // ui23: 13 -> 14，slot 13 = 路段名标签文字位图
     private var phoneClock=PhoneClockSync()
     private var clockWriteID=0
     private var clockObserver:NSObjectProtocol?
