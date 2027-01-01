@@ -359,9 +359,19 @@ final class WebMotorSession: ObservableObject {
         BleLink.shared.send("#x,0")
         WebRouteMetadata.shared.push(route:route,progress:progress,fresh:off<=routeTolerance && !rerouting,speed:speed)
         if off <= routeTolerance && !rerouting { BleLink.shared.send("\(step.dir),\(distance)") }
-        if roadSent != step.instruction {
-            roadSent = step.instruction
-            if let img = TextImage.render(String((step.instruction.isEmpty ? step.road : step.instruction).prefix(160)),maxW:290,size:26,minSize:18) { BleLink.shared.sendImage(slot:0,w:img.w,h:img.h,data:img.data) }
+        // ui23：圆屏地图页「路段名提示卡」协议（与 NaviBridge.updateTexts 一致）
+        //   slot 0 = 纯路名位图，slot 13 = 标签位图；#RN,mode 仅供固件诊断/重画。
+        //   原 instruction 只用于语音和手机界面。
+        let nextRoad = stepIndex + 1 < route.steps.count ? route.steps[stepIndex + 1].road : ""
+        let near = step.dir != "S" && step.dir != "A" && !nextRoad.isEmpty && distance >= 0 && distance <= 300
+        let roadMode = near ? 1 : 0
+        let roadName = near ? nextRoad : (step.road.isEmpty ? nextRoad : step.road)
+        let roadKey = "\(roadMode)|\(roadName)"
+        if roadSent != roadKey {
+            roadSent = roadKey
+            TextImage.send(slot: 0, roadName, maxW: 140, size: 24, minSize: 17)
+            TextImage.send(slot: 13, roadMode == 1 ? "即将进入" : "当前路段", maxW: 62, size: 13, minSize: 11)
+            BleLink.shared.send("#RN,\(roadMode)")
         }
         let seconds = route.steps.contains(where:{$0.duration>0}) ? Int(Double(step.duration)*fraction)+route.steps.dropFirst(stepIndex+1).reduce(0){$0+max(0,$1.duration)} : Int(Double(route.seconds)*Double(remaining)/max(1,Double(route.totalMeters)))
         remainingSeconds=seconds
