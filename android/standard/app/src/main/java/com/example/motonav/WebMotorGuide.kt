@@ -147,6 +147,17 @@ object WebMotorGuide {
         val nextRoad=r.steps.getOrNull(stepIndex+1)?.road.orEmpty()
         instruction=if (step.action.isNotBlank()) step.action + if (nextRoad.isNotBlank()) "进入$nextRoad" else ""
             else "沿${step.road.ifBlank { "当前道路" }}行驶"
+        // ui23：圆屏地图页「路段名提示卡」协议（与 NaviBridge.updateTexts 一致）
+        //   slot 0 = 纯路名位图，slot 13 = 标签位图；#RN,mode 仅供固件诊断/重画。
+        //   原 instruction 只用于语音和手机界面。
+        val near=direction!="S" && direction!="A" && nextRoad.isNotBlank() && turnMeters<=RN_NEAR_M
+        val roadMode=if (near) 1 else 0
+        val roadName=when {
+            near -> nextRoad
+            step.road.isNotBlank() -> step.road
+            else -> nextRoad
+        }
+        val roadLabel=if (roadMode==1) "即将进入" else "当前路段"
         val lights=r.steps.drop(stepIndex).sumOf { it.lights }
         status=when {
             requestInFlight -> "偏航，正在重新规划摩托车路线…"
@@ -157,8 +168,13 @@ object WebMotorGuide {
         BleLink.send("#x,0"); BleLink.send("#v,$speed")
         if (!result.offRoute) {
             BleLink.send("$direction,$turnMeters")
-            val text=instruction.take(160)
-            if (text!=roadSent) { roadSent=text; sendText(0,text,290,26f,18f) }
+            val roadKey="$roadMode|$roadName"
+            if (roadKey!=roadSent) {
+                roadSent=roadKey
+                sendText(0,roadName,RN_NAME_MAX_W,24f,17f)
+                sendText(13,roadLabel,RN_LABEL_MAX_W,13f,11f)
+                BleLink.send("#RN,$roadMode")
+            }
             val calendar=Calendar.getInstance().apply { add(Calendar.SECOND,remainingS) }
             val hhmm=calendar.get(Calendar.HOUR_OF_DAY)*100+calendar.get(Calendar.MINUTE)
             BleLink.send("#e,$remaining,$hhmm,$lights")
@@ -181,6 +197,12 @@ object WebMotorGuide {
         if (img!=null) BleLink.sendImage(slot,img.w,img.h,img.data)
     }
 
+    private companion object {
+        const val RN_NAME_MAX_W = 140
+        const val RN_LABEL_MAX_W = 62
+        const val RN_NEAR_M = 300          // 距转向点 <=300m 视为「快进入新路线」
+    }
+
     /** Reroutes use the same motorcycle endpoint and retain only the upcoming explicit via points. */
     fun reroute() {
         if (!active || simulation || !hasFix || requestInFlight) return
@@ -199,7 +221,7 @@ object WebMotorGuide {
                 if (!active || epoch!=generation) return@post
                 requestInFlight=false
                 result.onSuccess { next ->
-                    route=next; tracker=next.tracker(); routeSent=""; lastVoice=""; progress=0.0
+                    route=next; tracker=next.tracker(); routeSent=""; roadSent=""; lastVoice=""; progress=0.0
                     viaProgress=next.request.vias.map { tracker!!.nearestProgress(it.lat,it.lng) }
                     rerouting=false; BleLink.send("#y,0")
                     remaining=next.distance; remainingS=next.seconds
