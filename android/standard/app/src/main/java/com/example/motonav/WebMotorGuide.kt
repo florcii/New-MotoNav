@@ -197,11 +197,9 @@ object WebMotorGuide {
         if (img!=null) BleLink.sendImage(slot,img.w,img.h,img.data)
     }
 
-    private companion object {
-        const val RN_NAME_MAX_W = 140
-        const val RN_LABEL_MAX_W = 62
-        const val RN_NEAR_M = 300          // 距转向点 <=300m 视为「快进入新路线」
-    }
+    private const val RN_NAME_MAX_W = 140
+    private const val RN_LABEL_MAX_W = 62
+    private const val RN_NEAR_M = 300          // 距转向点 <=300m 视为「快进入新路线」
 
     /** Reroutes use the same motorcycle endpoint and retain only the upcoming explicit via points. */
     fun reroute() {
